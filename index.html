@@ -3,26 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fabric Purchase Tracker</title>
+    <title>Fabric Pro Tracker</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
-        body { font-family: sans-serif; margin: 20px; background-color: #f4f7f6; color: #333; }
-        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        h2 { text-align: center; color: #2c3e50; }
-        label { display: block; margin-top: 10px; font-weight: bold; }
-        input { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
-        .piece-entry { display: flex; gap: 10px; margin-top: 5px; }
-        button { width: 100%; padding: 12px; margin-top: 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
-        .btn-add { background-color: #3498db; color: white; }
-        .btn-download { background-color: #27ae60; color: white; }
-        .piece-list { margin-top: 15px; background: #eee; padding: 10px; border-radius: 4px; }
-        .total-display { font-size: 1.2em; font-weight: bold; margin-top: 10px; color: #e67e22; }
+        body { font-family: -apple-system, sans-serif; margin: 15px; background-color: #f0f2f5; color: #1c1e21; }
+        .card { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #1a73e8; margin-bottom: 20px; }
+        label { display: block; margin-top: 12px; font-size: 0.9em; font-weight: 600; color: #5f6368; }
+        input { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #dadce0; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        .piece-row { display: flex; gap: 10px; margin-top: 10px; }
+        button { border: none; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+        .btn-add { background-color: #1a73e8; color: white; flex: 1; height: 45px; }
+        .btn-download { width: 100%; padding: 15px; margin-top: 20px; background-color: #34a853; color: white; font-size: 16px; }
+        .summary-box { margin-top: 20px; border-top: 2px solid #eee; padding-top: 15px; }
+        .piece-item { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 8px 12px; border-radius: 6px; margin-bottom: 5px; border: 1px solid #e8eaed; }
+        .delete-btn { background: #ea4335; color: white; padding: 5px 10px; border-radius: 4px; font-size: 12px; }
+        .total-banner { background: #fef7e0; padding: 15px; border-radius: 8px; text-align: center; margin-top: 15px; border: 1px solid #fce8b2; }
+        .total-val { font-size: 1.5em; color: #e67c73; font-weight: bold; }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <h2>Fabric Purchase</h2>
+<div class="card">
+    <h2>Fabric Purchase Pro</h2>
     
     <label>Purchase Date</label>
     <input type="date" id="purchaseDate">
@@ -31,49 +34,75 @@
     <input type="date" id="checkingDate">
     
     <label>Wholesaler Name</label>
-    <input type="text" id="wholesaler" placeholder="e.g. Textile Corp">
+    <input type="text" id="wholesaler" placeholder="Enter wholesaler">
     
     <label>Fabric Name</label>
-    <input type="text" id="fabricName" placeholder="e.g. Blue Linen">
+    <input type="text" id="fabricName" placeholder="Enter fabric name">
 
-    <hr>
-    
-    <label>Enter Piece Yardage</label>
-    <div class="piece-entry">
-        <input type="number" id="pieceInput" placeholder="Enter yards">
-        <button class="btn-add" onclick="addPiece()" style="width: 80px; margin:0;">Add</button>
+    <div class="summary-box">
+        <label>Enter Yardage for Each Piece</label>
+        <div class="piece-row">
+            <input type="number" id="pieceInput" step="0.01" placeholder="e.g. 12.5">
+            <button class="btn-add" onclick="addPiece()">Add Piece</button>
+        </div>
     </div>
 
-    <div class="piece-list" id="pieceList">Pieces: None</div>
-    <div class="total-display">Total Yardage: <span id="totalYardage">0</span></div>
+    <div id="pieceSummary" style="margin-top: 15px;">
+        </div>
+
+    <div class="total-banner">
+        <div>Total Yardage</div>
+        <div class="total-val"><span id="totalYardage">0.00</span> yds</div>
+    </div>
 
     <button class="btn-download" onclick="exportToExcel()">Download Excel Report</button>
 </div>
 
 <script>
+    // Set default dates to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('purchaseDate').value = today;
+    document.getElementById('checkingDate').value = today;
+
     let pieces = [];
 
     function addPiece() {
-        const val = parseFloat(document.getElementById('pieceInput').value);
-        if (isNaN(val)) return;
+        const input = document.getElementById('pieceInput');
+        const val = parseFloat(input.value);
+        if (isNaN(val) || val <= 0) return;
         
         pieces.push(val);
-        document.getElementById('pieceInput').value = '';
+        input.value = '';
+        input.focus();
+        updateUI();
+    }
+
+    function removePiece(index) {
+        pieces.splice(index, 1);
         updateUI();
     }
 
     function updateUI() {
-        const list = document.getElementById('pieceList');
-        const total = document.getElementById('totalYardage');
+        const container = document.getElementById('pieceSummary');
+        container.innerHTML = '';
         
-        list.innerHTML = "Pieces: " + pieces.join(', ');
+        pieces.forEach((p, index) => {
+            const div = document.createElement('div');
+            div.className = 'piece-item';
+            div.innerHTML = `
+                <span>Piece ${index + 1}: <strong>${p} yds</strong></span>
+                <button class="delete-btn" onclick="removePiece(${index})">Delete</button>
+            `;
+            container.appendChild(div);
+        });
+
         const sum = pieces.reduce((a, b) => a + b, 0);
-        total.innerText = sum.toFixed(2);
+        document.getElementById('totalYardage').innerText = sum.toFixed(2);
     }
 
     function exportToExcel() {
         if (pieces.length === 0) {
-            alert("Please add at least one piece.");
+            alert("Please add at least one piece first.");
             return;
         }
 
@@ -82,14 +111,14 @@
             "Checking Date": document.getElementById('checkingDate').value,
             "Wholesaler": document.getElementById('wholesaler').value,
             "Fabric Name": document.getElementById('fabricName').value,
-            "Piece #": index + 1,
+            "Piece No": index + 1,
             "Yardage": p,
-            "Total Group Yardage": pieces.reduce((a, b) => a + b, 0)
+            "Grand Total": pieces.reduce((a, b) => a + b, 0).toFixed(2)
         }));
 
         const ws = XLSX.utils.json_to_sheet(data);
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Purchases");
+        XLSX.utils.book_append_sheet(wb, ws, "Inventory");
         XLSX.writeFile(wb, "Fabric_Report.xlsx");
     }
 </script>
