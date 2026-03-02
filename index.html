@@ -3,123 +3,186 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fabric Pro Tracker</title>
+    <title>Fabric Inventory Pro</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
-        body { font-family: -apple-system, sans-serif; margin: 15px; background-color: #f0f2f5; color: #1c1e21; }
-        .card { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        h2 { text-align: center; color: #1a73e8; margin-bottom: 20px; }
-        label { display: block; margin-top: 12px; font-size: 0.9em; font-weight: 600; color: #5f6368; }
-        input { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #dadce0; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
-        .piece-row { display: flex; gap: 10px; margin-top: 10px; }
-        button { border: none; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.2s; }
-        .btn-add { background-color: #1a73e8; color: white; flex: 1; height: 45px; }
-        .btn-download { width: 100%; padding: 15px; margin-top: 20px; background-color: #34a853; color: white; font-size: 16px; }
-        .summary-box { margin-top: 20px; border-top: 2px solid #eee; padding-top: 15px; }
-        .piece-item { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 8px 12px; border-radius: 6px; margin-bottom: 5px; border: 1px solid #e8eaed; }
-        .delete-btn { background: #ea4335; color: white; padding: 5px 10px; border-radius: 4px; font-size: 12px; }
-        .total-banner { background: #fef7e0; padding: 15px; border-radius: 8px; text-align: center; margin-top: 15px; border: 1px solid #fce8b2; }
-        .total-val { font-size: 1.5em; color: #e67c73; font-weight: bold; }
+        body { font-family: -apple-system, sans-serif; margin: 10px; background-color: #f4f4f9; }
+        .card { max-width: 600px; margin: auto; background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #1a73e8; margin-bottom: 15px; }
+        label { display: block; margin-top: 10px; font-weight: bold; font-size: 0.85em; color: #444; }
+        input { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        .piece-row { display: flex; gap: 8px; margin-top: 10px; }
+        button { border: none; border-radius: 8px; cursor: pointer; font-weight: bold; padding: 12px; }
+        .btn-add { background: #1a73e8; color: white; flex: 1; }
+        .btn-save { background: #f39c12; color: white; width: 100%; margin-top: 15px; height: 50px; }
+        .btn-download { background: #27ae60; color: white; width: 100%; margin-top: 10px; height: 50px; }
+        .btn-danger { background: #fee; color: #e74c3c; width: 100%; margin-top: 30px; border: 1px solid #fab8b8; }
+        .item-list { background: #f9f9f9; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #eee; }
+        .history-section { margin-top: 25px; border-top: 2px solid #1a73e8; padding-top: 15px; }
+        .history-item { background: #e8f0fe; padding: 10px; border-radius: 8px; margin-bottom: 8px; font-size: 0.9em; border-left: 5px solid #1a73e8; position: relative; }
+        .delete-single { position: absolute; right: 10px; top: 10px; color: #e74c3c; font-size: 18px; }
     </style>
 </head>
 <body>
 
 <div class="card">
-    <h2>Fabric Purchase Pro</h2>
+    <h2>Fabric Inventory Pro</h2>
     
-    <label>Purchase Date</label>
-    <input type="date" id="purchaseDate">
-    
-    <label>Checking Date</label>
-    <input type="date" id="checkingDate">
+    <label>Purchasing Date (Tap to select Back-Date)</label>
+    <input type="date" id="commonDate">
     
     <label>Wholesaler Name</label>
-    <input type="text" id="wholesaler" placeholder="Enter wholesaler">
+    <input type="text" id="wholesaler" placeholder="Wholesaler Name">
     
     <label>Fabric Name</label>
-    <input type="text" id="fabricName" placeholder="Enter fabric name">
+    <input type="text" id="fabricName" placeholder="e.g. Rayon">
 
-    <div class="summary-box">
-        <label>Enter Yardage for Each Piece</label>
-        <div class="piece-row">
-            <input type="number" id="pieceInput" step="0.01" placeholder="e.g. 12.5">
-            <button class="btn-add" onclick="addPiece()">Add Piece</button>
-        </div>
+    <div class="piece-row">
+        <input type="number" id="pieceInput" step="0.01" placeholder="Enter Yards">
+        <button class="btn-add" onclick="addPiece()">Add Piece</button>
     </div>
 
-    <div id="pieceSummary" style="margin-top: 15px;">
-        </div>
-
-    <div class="total-banner">
-        <div>Total Yardage</div>
-        <div class="total-val"><span id="totalYardage">0.00</span> yds</div>
-    </div>
-
+    <div id="currentPieces" class="item-list">No pieces in current batch.</div>
+    
+    <button class="btn-save" onclick="saveToHistory()">Save to History</button>
     <button class="btn-download" onclick="exportToExcel()">Download Excel Report</button>
+
+    <div class="history-section">
+        <h3>Saved Inventory History</h3>
+        <div id="historyDisplay">Empty.</div>
+    </div>
+
+    <button class="btn-danger" onclick="clearAllData()">Clear All Data (New Batch)</button>
 </div>
 
 <script>
-    // Set default dates to today
-    const today = new Date().toISOString().split('T')[0];
-    document.getElementById('purchaseDate').value = today;
-    document.getElementById('checkingDate').value = today;
-
-    let pieces = [];
+    document.getElementById('commonDate').value = new Date().toISOString().split('T')[0];
+    let currentBatch = [];
+    let history = JSON.parse(localStorage.getItem('fabricHistory')) || [];
+    updateHistoryUI();
 
     function addPiece() {
-        const input = document.getElementById('pieceInput');
-        const val = parseFloat(input.value);
+        const val = parseFloat(document.getElementById('pieceInput').value);
         if (isNaN(val) || val <= 0) return;
-        
-        pieces.push(val);
-        input.value = '';
-        input.focus();
-        updateUI();
+        currentBatch.push(val);
+        document.getElementById('pieceInput').value = '';
+        updateCurrentUI();
     }
 
-    function removePiece(index) {
-        pieces.splice(index, 1);
-        updateUI();
+    function updateCurrentUI() {
+        const display = document.getElementById('currentPieces');
+        if (currentBatch.length === 0) {
+            display.innerHTML = "No pieces in current batch.";
+            return;
+        }
+        const total = currentBatch.reduce((a, b) => a + b, 0).toFixed(2);
+        display.innerHTML = `<strong>Entry:</strong> ${currentBatch.length} pcs | Total: ${total} yds`;
     }
 
-    function updateUI() {
-        const container = document.getElementById('pieceSummary');
-        container.innerHTML = '';
+    function saveToHistory() {
+        const fabName = (document.getElementById('fabricName').value || "Unknown").trim();
+        const wName = (document.getElementById('wholesaler').value || "Unknown").trim();
+        const date = document.getElementById('commonDate').value;
         
-        pieces.forEach((p, index) => {
-            const div = document.createElement('div');
-            div.className = 'piece-item';
-            div.innerHTML = `
-                <span>Piece ${index + 1}: <strong>${p} yds</strong></span>
-                <button class="delete-btn" onclick="removePiece(${index})">Delete</button>
-            `;
-            container.appendChild(div);
+        if (currentBatch.length === 0) return alert("Add pieces first!");
+
+        const totalYds = currentBatch.reduce((a, b) => a + b, 0).toFixed(2);
+        
+        history.push({
+            date: date,
+            wholesaler: wName,
+            fabric: fabName,
+            pieceCount: currentBatch.length,
+            totalYardage: parseFloat(totalYds),
+            details: [...currentBatch]
         });
 
-        const sum = pieces.reduce((a, b) => a + b, 0);
-        document.getElementById('totalYardage').innerText = sum.toFixed(2);
+        localStorage.setItem('fabricHistory', JSON.stringify(history));
+        
+        currentBatch = [];
+        document.getElementById('fabricName').value = ''; 
+        updateCurrentUI();
+        updateHistoryUI();
+    }
+
+    function updateHistoryUI() {
+        const display = document.getElementById('historyDisplay');
+        if (history.length === 0) { display.innerHTML = "No history saved."; return; }
+        display.innerHTML = '';
+        history.forEach((item, idx) => {
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            div.innerHTML = `
+                <span class="delete-single" onclick="deleteItem(${idx})">×</span>
+                <strong>${item.date} | ${item.wholesaler}</strong><br>
+                ${item.fabric}: ${item.pieceCount} pcs (${item.totalYardage} yds)
+            `;
+            display.appendChild(div);
+        });
+    }
+
+    function deleteItem(idx) {
+        if(confirm("Remove this entry?")) {
+            history.splice(idx, 1);
+            localStorage.setItem('fabricHistory', JSON.stringify(history));
+            updateHistoryUI();
+        }
+    }
+
+    function clearAllData() {
+        if(confirm("Confirm: Start new batch and clear history?")) {
+            localStorage.removeItem('fabricHistory');
+            history = [];
+            updateHistoryUI();
+        }
     }
 
     function exportToExcel() {
-        if (pieces.length === 0) {
-            alert("Please add at least one piece first.");
-            return;
-        }
+        if (history.length === 0) return alert("No data to export.");
+        
+        let detailedData = [];
+        let summaryMap = {};
 
-        const data = pieces.map((p, index) => ({
-            "Purchase Date": document.getElementById('purchaseDate').value,
-            "Checking Date": document.getElementById('checkingDate').value,
-            "Wholesaler": document.getElementById('wholesaler').value,
-            "Fabric Name": document.getElementById('fabricName').value,
-            "Piece No": index + 1,
-            "Yardage": p,
-            "Grand Total": pieces.reduce((a, b) => a + b, 0).toFixed(2)
-        }));
+        history.forEach(h => {
+            // Detailed Data
+            h.details.forEach((yd, i) => {
+                detailedData.push({
+                    "Purchasing Date": h.date,
+                    "Wholesaler": h.wholesaler,
+                    "Fabric": h.fabric,
+                    "Piece No": i + 1,
+                    "Yardage": yd
+                });
+            });
 
-        const ws = XLSX.utils.json_to_sheet(data);
+            // Logic to group totals by Date + Wholesaler + Fabric
+            const groupKey = `${h.date}_${h.wholesaler}_${h.fabric}`;
+            if (!summaryMap[groupKey]) {
+                summaryMap[groupKey] = {
+                    "Purchasing Date": h.date,
+                    "Wholesaler": h.wholesaler,
+                    "Fabric": h.fabric,
+                    "Total Pieces": 0,
+                    "Total Yardage": 0
+                };
+            }
+            summaryMap[groupKey]["Total Pieces"] += h.pieceCount;
+            summaryMap[groupKey]["Total Yardage"] += h.totalYardage;
+        });
+
+        const summaryData = Object.values(summaryMap);
+
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Inventory");
-        XLSX.writeFile(wb, "Fabric_Report.xlsx");
+        
+        // Add Detailed Sheet
+        const wsDetailed = XLSX.utils.json_to_sheet(detailedData);
+        XLSX.utils.book_append_sheet(wb, wsDetailed, "Detailed List");
+
+        // Add Summary Sheet
+        const wsSummary = XLSX.utils.json_to_sheet(summaryData);
+        XLSX.utils.book_append_sheet(wb, wsSummary, "Grouped Summary");
+
+        XLSX.writeFile(wb, "Fabric_Inventory_Report.xlsx");
     }
 </script>
 
