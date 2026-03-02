@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fabric Purchase Tracker</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #2c3e50; }
+        label { display: block; margin-top: 10px; font-weight: bold; }
+        input { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        .piece-entry { display: flex; gap: 10px; margin-top: 5px; }
+        button { width: 100%; padding: 12px; margin-top: 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
+        .btn-add { background-color: #3498db; color: white; }
+        .btn-download { background-color: #27ae60; color: white; }
+        .piece-list { margin-top: 15px; background: #eee; padding: 10px; border-radius: 4px; }
+        .total-display { font-size: 1.2em; font-weight: bold; margin-top: 10px; color: #e67e22; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Fabric Purchase</h2>
+    
+    <label>Purchase Date</label>
+    <input type="date" id="purchaseDate">
+    
+    <label>Checking Date</label>
+    <input type="date" id="checkingDate">
+    
+    <label>Wholesaler Name</label>
+    <input type="text" id="wholesaler" placeholder="e.g. Textile Corp">
+    
+    <label>Fabric Name</label>
+    <input type="text" id="fabricName" placeholder="e.g. Blue Linen">
+
+    <hr>
+    
+    <label>Enter Piece Yardage</label>
+    <div class="piece-entry">
+        <input type="number" id="pieceInput" placeholder="Enter yards">
+        <button class="btn-add" onclick="addPiece()" style="width: 80px; margin:0;">Add</button>
+    </div>
+
+    <div class="piece-list" id="pieceList">Pieces: None</div>
+    <div class="total-display">Total Yardage: <span id="totalYardage">0</span></div>
+
+    <button class="btn-download" onclick="exportToExcel()">Download Excel Report</button>
+</div>
+
+<script>
+    let pieces = [];
+
+    function addPiece() {
+        const val = parseFloat(document.getElementById('pieceInput').value);
+        if (isNaN(val)) return;
+        
+        pieces.push(val);
+        document.getElementById('pieceInput').value = '';
+        updateUI();
+    }
+
+    function updateUI() {
+        const list = document.getElementById('pieceList');
+        const total = document.getElementById('totalYardage');
+        
+        list.innerHTML = "Pieces: " + pieces.join(', ');
+        const sum = pieces.reduce((a, b) => a + b, 0);
+        total.innerText = sum.toFixed(2);
+    }
+
+    function exportToExcel() {
+        if (pieces.length === 0) {
+            alert("Please add at least one piece.");
+            return;
+        }
+
+        const data = pieces.map((p, index) => ({
+            "Purchase Date": document.getElementById('purchaseDate').value,
+            "Checking Date": document.getElementById('checkingDate').value,
+            "Wholesaler": document.getElementById('wholesaler').value,
+            "Fabric Name": document.getElementById('fabricName').value,
+            "Piece #": index + 1,
+            "Yardage": p,
+            "Total Group Yardage": pieces.reduce((a, b) => a + b, 0)
+        }));
+
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Purchases");
+        XLSX.writeFile(wb, "Fabric_Report.xlsx");
+    }
+</script>
+
+</body>
+</html>
