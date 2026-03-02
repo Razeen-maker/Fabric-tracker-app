@@ -16,7 +16,7 @@
         .btn-add { background: #1a73e8; color: white; flex: 1; }
         .btn-save { background: #f39c12; color: white; width: 100%; margin-top: 15px; height: 50px; }
         .btn-download { background: #27ae60; color: white; width: 100%; margin-top: 10px; height: 50px; }
-        .btn-danger { background: #fee; color: #e74c3c; width: 100%; margin-top: 30px; border: 1px solid #fab8b8; }
+        .btn-danger { background: #fee; color: #e74c3c; width: 100%; margin-top: 30px; border: 1px solid #fab8b8; font-size: 0.8em; }
         .item-list { background: #f9f9f9; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #eee; }
         .history-section { margin-top: 25px; border-top: 2px solid #1a73e8; padding-top: 15px; }
         .history-item { background: #e8f0fe; padding: 10px; border-radius: 8px; margin-bottom: 8px; font-size: 0.9em; border-left: 5px solid #1a73e8; position: relative; }
@@ -28,17 +28,20 @@
 <div class="card">
     <h2>Fabric Inventory Pro</h2>
     
-    <label>Purchasing Date (Tap to select Back-Date)</label>
-    <input type="date" id="commonDate">
+    <label>Purchasing Date</label>
+    <input type="date" id="purDate">
+
+    <label>Checking Date</label>
+    <input type="date" id="chkDate">
     
     <label>Wholesaler Name</label>
-    <input type="text" id="wholesaler" placeholder="Wholesaler Name">
+    <input type="text" id="wholesaler" placeholder="Enter name">
     
     <label>Fabric Name</label>
     <input type="text" id="fabricName" placeholder="e.g. Rayon">
 
     <div class="piece-row">
-        <input type="number" id="pieceInput" step="0.01" placeholder="Enter Yards">
+        <input type="number" id="pieceInput" step="0.01" placeholder="Yards">
         <button class="btn-add" onclick="addPiece()">Add Piece</button>
     </div>
 
@@ -52,11 +55,14 @@
         <div id="historyDisplay">Empty.</div>
     </div>
 
-    <button class="btn-danger" onclick="clearAllData()">Clear All Data (New Batch)</button>
+    <button class="btn-danger" onclick="clearAllData()">⚠️ Clear All Data (New Batch)</button>
 </div>
 
 <script>
-    document.getElementById('commonDate').value = new Date().toISOString().split('T')[0];
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('purDate').value = today;
+    document.getElementById('chkDate').value = today;
+
     let currentBatch = [];
     let history = JSON.parse(localStorage.getItem('fabricHistory')) || [];
     updateHistoryUI();
@@ -71,34 +77,30 @@
 
     function updateCurrentUI() {
         const display = document.getElementById('currentPieces');
-        if (currentBatch.length === 0) {
-            display.innerHTML = "No pieces in current batch.";
-            return;
-        }
+        if (currentBatch.length === 0) { display.innerHTML = "No pieces in current batch."; return; }
         const total = currentBatch.reduce((a, b) => a + b, 0).toFixed(2);
-        display.innerHTML = `<strong>Entry:</strong> ${currentBatch.length} pcs | Total: ${total} yds`;
+        display.innerHTML = `<strong>Current Entry:</strong> ${currentBatch.length} pcs | Total: ${total} yds`;
     }
 
     function saveToHistory() {
         const fabName = (document.getElementById('fabricName').value || "Unknown").trim();
         const wName = (document.getElementById('wholesaler').value || "Unknown").trim();
-        const date = document.getElementById('commonDate').value;
-        
+        const pDate = document.getElementById('purDate').value;
+        const cDate = document.getElementById('chkDate').value;
+
         if (currentBatch.length === 0) return alert("Add pieces first!");
 
-        const totalYds = currentBatch.reduce((a, b) => a + b, 0).toFixed(2);
-        
         history.push({
-            date: date,
+            purDate: pDate,
+            chkDate: cDate,
             wholesaler: wName,
             fabric: fabName,
             pieceCount: currentBatch.length,
-            totalYardage: parseFloat(totalYds),
+            totalYardage: parseFloat(currentBatch.reduce((a, b) => a + b, 0).toFixed(2)),
             details: [...currentBatch]
         });
 
         localStorage.setItem('fabricHistory', JSON.stringify(history));
-        
         currentBatch = [];
         document.getElementById('fabricName').value = ''; 
         updateCurrentUI();
@@ -112,11 +114,9 @@
         history.forEach((item, idx) => {
             const div = document.createElement('div');
             div.className = 'history-item';
-            div.innerHTML = `
-                <span class="delete-single" onclick="deleteItem(${idx})">×</span>
-                <strong>${item.date} | ${item.wholesaler}</strong><br>
-                ${item.fabric}: ${item.pieceCount} pcs (${item.totalYardage} yds)
-            `;
+            div.innerHTML = `<span class="delete-single" onclick="deleteItem(${idx})">×</span>
+                             <strong>Pur: ${item.purDate} | Chk: ${item.chkDate}</strong><br>
+                             ${item.wholesaler} - ${item.fabric}: ${item.totalYardage} yds`;
             display.appendChild(div);
         });
     }
@@ -130,7 +130,7 @@
     }
 
     function clearAllData() {
-        if(confirm("Confirm: Start new batch and clear history?")) {
+        if(confirm("Start new batch and clear everything?")) {
             localStorage.removeItem('fabricHistory');
             history = [];
             updateHistoryUI();
@@ -140,49 +140,51 @@
     function exportToExcel() {
         if (history.length === 0) return alert("No data to export.");
         
-        let detailedData = [];
+        let reportRows = [];
         let summaryMap = {};
 
         history.forEach(h => {
-            // Detailed Data
-            h.details.forEach((yd, i) => {
-                detailedData.push({
-                    "Purchasing Date": h.date,
-                    "Wholesaler": h.wholesaler,
-                    "Fabric": h.fabric,
-                    "Piece No": i + 1,
-                    "Yardage": yd
-                });
-            });
-
-            // Logic to group totals by Date + Wholesaler + Fabric
-            const groupKey = `${h.date}_${h.wholesaler}_${h.fabric}`;
+            const groupKey = `${h.purDate}_${h.chkDate}_${h.wholesaler}_${h.fabric}`;
             if (!summaryMap[groupKey]) {
                 summaryMap[groupKey] = {
-                    "Purchasing Date": h.date,
-                    "Wholesaler": h.wholesaler,
-                    "Fabric": h.fabric,
-                    "Total Pieces": 0,
-                    "Total Yardage": 0
+                    "PURCHASE DATE": h.purDate,
+                    "CHECKING DATE": h.chkDate,
+                    "WHOLESALER": h.wholesaler,
+                    "FABRIC": h.fabric,
+                    "PCS": 0,
+                    "TOTAL YDS": 0
                 };
             }
-            summaryMap[groupKey]["Total Pieces"] += h.pieceCount;
-            summaryMap[groupKey]["Total Yardage"] += h.totalYardage;
+            summaryMap[groupKey]["PCS"] += h.pieceCount;
+            summaryMap[groupKey]["TOTAL YDS"] += h.totalYardage;
         });
 
-        const summaryData = Object.values(summaryMap);
+        reportRows.push({"PURCHASE DATE": "--- GROUPED TOTALS ---"});
+        Object.values(summaryMap).forEach(s => {
+            s["TOTAL YDS"] = s["TOTAL YDS"].toFixed(2);
+            reportRows.push(s);
+        });
 
+        reportRows.push({});
+        reportRows.push({"PURCHASE DATE": "--- DETAILED LIST ---"});
+
+        history.forEach(h => {
+            h.details.forEach((yd, i) => {
+                reportRows.push({
+                    "PURCHASE DATE": h.purDate,
+                    "CHECKING DATE": h.chkDate,
+                    "WHOLESALER": h.wholesaler,
+                    "FABRIC": h.fabric,
+                    "PCS": `Piece #${i+1}`,
+                    "TOTAL YDS": yd
+                });
+            });
+        });
+
+        const ws = XLSX.utils.json_to_sheet(reportRows);
         const wb = XLSX.utils.book_new();
-        
-        // Add Detailed Sheet
-        const wsDetailed = XLSX.utils.json_to_sheet(detailedData);
-        XLSX.utils.book_append_sheet(wb, wsDetailed, "Detailed List");
-
-        // Add Summary Sheet
-        const wsSummary = XLSX.utils.json_to_sheet(summaryData);
-        XLSX.utils.book_append_sheet(wb, wsSummary, "Grouped Summary");
-
-        XLSX.writeFile(wb, "Fabric_Inventory_Report.xlsx");
+        XLSX.utils.book_append_sheet(wb, ws, "Inventory");
+        XLSX.writeFile(wb, "Fabric_Complete_Report.xlsx");
     }
 </script>
 
